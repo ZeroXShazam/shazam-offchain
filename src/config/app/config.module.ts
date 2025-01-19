@@ -4,11 +4,8 @@ import { AppConfigService } from './config.service';
 import { configOptions } from './configuration';
 
 @Module({
-    imports: [
-        ConfigModule.forRoot(configOptions),
-
-    ],
-    providers: [ConfigService, AppConfigService],
-    exports: [ConfigService, AppConfigService],
+  imports: [ConfigModule.forRoot(configOptions)],
+  providers: [ConfigService, AppConfigService],
+  exports: [ConfigService, AppConfigService],
 })
-export class AppConfigModule { }
+export class AppConfigModule {}

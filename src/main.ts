@@ -6,7 +6,6 @@ import { AppConfigService } from './config/app/config.service';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const configService = app.get(AppConfigService);
-  console.log(configService.swagger);
 
   const config = new DocumentBuilder()
     .setTitle(configService.swagger.title)
@@ -19,4 +18,3 @@ async function bootstrap() {
   await app.listen(configService.port);
 }
 bootstrap();
-
