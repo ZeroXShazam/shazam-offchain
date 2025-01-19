@@ -1,0 +1,32 @@
+import { ConfigModuleOptions, registerAs } from '@nestjs/config';
+import * as Joi from 'joi';
+
+export const envValidationSchema = Joi.object({
+    PORT: Joi.number().default(3000),
+    NAME: Joi.string().default('Shazam Offchain'),
+    DESCRIPTION: Joi.string().default('Shazam Offchain API'),
+    VERSION: Joi.string().default('1.0.0'),
+    SEQUENCER_ADDRESS: Joi.string().required(),
+    DISCORD_WEBHOOK_URL: Joi.string().required(),
+    SWAGGER_PATH: Joi.string().default('/api'),
+    ETHEREUM_RPC_URL: Joi.string().required(),
+    DRPC_API_KEY: Joi.string().optional(),
+});
+
+export const configOptions: ConfigModuleOptions = {
+    isGlobal: true,
+    envFilePath: ['.env.development.local', '.env.production'],
+    validationSchema: envValidationSchema,
+    load: [() => ({
+        port: parseInt(process.env.PORT, 10) || 3000,
+        swagger: {
+            path: process.env.SWAGGER_PATH || '/api',
+            title: process.env.NAME || 'Shazam Offchain',
+            description: process.env.DESCRIPTION || 'Shazam Offchain API',
+            version: process.env.VERSION || '1.0.0',
+        },
+        discord: {
+            webhookUrl: process.env.DISCORD_WEBHOOK_URL,
+        },
+    })],
+};

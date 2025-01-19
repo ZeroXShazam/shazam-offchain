@@ -1,0 +1,24 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+@Injectable()
+export class AppConfigService {
+    constructor(private configService: ConfigService) { }
+
+    get port(): number {
+        return this.configService.get('port');
+    }
+
+    get swagger() {
+        return {
+            path: this.configService.get('swagger.path'),
+            title: this.configService.get('swagger.title'),
+            description: this.configService.get('swagger.description'),
+            version: this.configService.get('swagger.version'),
+        };
+    }
+
+    get discordWebhookUrl(): string {
+        return this.configService.get('discord.webhookUrl');
+    }
+}
