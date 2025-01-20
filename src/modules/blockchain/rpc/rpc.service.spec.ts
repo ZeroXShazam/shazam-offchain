@@ -7,9 +7,9 @@ describe('RpcService', () => {
   let mockProvider: jest.Mocked<ethers.JsonRpcProvider>;
 
   beforeEach(async () => {
-    // Create mock provider
     mockProvider = {
       getBlockNumber: jest.fn(),
+      getNetwork: jest.fn(),
     } as any;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -75,6 +75,24 @@ describe('RpcService', () => {
       );
 
       await expect(service.getBlockNumber()).rejects.toThrow('Provider error');
+    });
+  });
+  describe('getNetwork', () => {
+    it('should return the network', async () => {
+      mockProvider.getNetwork.mockResolvedValue({
+        name: 'mainnet',
+        chainId: 1,
+      } as any);
+
+      const result = await service.getNetwork();
+      expect(result).toEqual({
+        name: 'mainnet',
+        chainId: 1,
+      });
+    });
+    it('should handle provider errors', async () => {
+      mockProvider.getNetwork.mockRejectedValue(new Error('Provider error'));
+      await expect(service.getNetwork()).rejects.toThrow('Provider error');
     });
   });
 });

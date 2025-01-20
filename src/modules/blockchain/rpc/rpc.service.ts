@@ -29,4 +29,13 @@ export class RpcService {
       throw error;
     }
   }
+
+  async getNetwork(): Promise<ethers.Network> {
+    try {
+      return await this.provider.getNetwork();
+    } catch (error) {
+      this.logger.error('Failed to get network', error);
+      throw error;
+    }
+  }
 }
