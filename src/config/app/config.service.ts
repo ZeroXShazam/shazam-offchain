@@ -21,4 +21,10 @@ export class AppConfigService {
   get discordWebhookUrl(): string {
     return this.configService.get('discord.webhookUrl');
   }
+  get ethereumRpcUrl(): string {
+    return this.configService.get('rpc.ethereum');
+  }
+  get sequencerAddress(): string {
+    return this.configService.get('sequencer.address');
+  }
 }

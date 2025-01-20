@@ -10,7 +10,6 @@ export const envValidationSchema = Joi.object({
   DISCORD_WEBHOOK_URL: Joi.string().required(),
   SWAGGER_PATH: Joi.string().default('/api'),
   ETHEREUM_RPC_URL: Joi.string().required(),
-  DRPC_API_KEY: Joi.string().optional(),
 });
 
 export const configOptions: ConfigModuleOptions = {
@@ -28,6 +27,12 @@ export const configOptions: ConfigModuleOptions = {
       },
       discord: {
         webhookUrl: process.env.DISCORD_WEBHOOK_URL,
+      },
+      rpc: {
+        ethereum: process.env.ETHEREUM_RPC_URL,
+      },
+      sequencer: {
+        address: process.env.SEQUENCER_ADDRESS,
       },
     }),
   ],
