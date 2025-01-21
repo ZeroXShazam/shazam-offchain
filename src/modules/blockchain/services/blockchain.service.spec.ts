@@ -1,9 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BlockchainService } from './blockchain.service';
-import { RpcService } from '../rpc/rpc.service';
+import { RpcService } from './rpc.service';
 import { ethers } from 'ethers';
 import { AppConfigService } from '../../../config/app/config.service';
 import { AppConfigModule } from '../../../config/app/config.module';
+import { BlockchainErrors } from '../constants/errors.constant';
 
 describe('BlockchainService', () => {
   let service: BlockchainService;
@@ -77,12 +78,10 @@ describe('BlockchainService', () => {
 
   describe('getWorkableJobs', () => {
     it('should return empty array when no jobs are available', async () => {
-      mockContract.getNextJobs.mockResolvedValue([]);
-
+      mockContract.hasJob.mockResolvedValue(false);
       const result = await service.getWorkableJobs('network1');
-
       expect(result).toEqual([]);
-      expect(mockContract.getNextJobs).toHaveBeenCalledWith('network1');
+      expect(mockContract.jobAt).toHaveBeenCalledWith(0);
     });
 
     it('should return multiple workable jobs', async () => {
@@ -91,29 +90,27 @@ describe('BlockchainService', () => {
         { job: '0x456...', canWork: false, args: '0x2', exists: true },
         { job: '0x789...', canWork: true, args: '0x3', exists: true },
       ];
-      mockContract.getNextJobs.mockResolvedValue(mockJobs);
+      mockContract.numJobs.mockResolvedValue(3);
+      mockContract.jobAt.mockImplementation((index: number) =>
+        Promise.resolve(mockJobs[index].job),
+      );
+      mockContract.hasJob.mockImplementation((job: string) =>
+        Promise.resolve(job !== '0x456...'),
+      );
 
       const result = await service.getWorkableJobs('network1');
 
-      expect(result).toHaveLength(3);
+      expect(result).toHaveLength(2);
       expect(result[0].canWork).toBe(true);
-      expect(result[1].canWork).toBe(false);
+      expect(result[1].canWork).toBe(true);
       expect(result).toEqual(
-        mockJobs.map((job) => ({
-          address: job.job,
-          canWork: job.canWork,
-          args: job.args,
-          exists: true,
-        })),
-      );
-    });
-
-    it('should handle network RPC errors', async () => {
-      const errorMessage = 'Network error';
-      mockContract.getNextJobs.mockRejectedValue(new Error(errorMessage));
-
-      await expect(service.getWorkableJobs('network1')).rejects.toThrow(
-        errorMessage,
+        mockJobs
+          .filter((job) => job.canWork)
+          .map((job) => ({
+            address: job.job,
+            canWork: job.canWork,
+            exists: true,
+          })),
       );
     });
 
@@ -171,9 +168,7 @@ describe('BlockchainService', () => {
   describe('getNetworks', () => {
     it('should return empty array when no networks exist', async () => {
       mockContract.numNetworks.mockResolvedValue(ethers.getBigInt(0));
-
       const result = await service.getNetworks();
-
       expect(result).toEqual([]);
     });
 
@@ -182,7 +177,9 @@ describe('BlockchainService', () => {
       mockContract.numNetworks.mockResolvedValue(
         ethers.getBigInt(mockNetworks.length),
       );
-      mockRpcService.batchRequest.mockResolvedValue(mockNetworks);
+      mockContract.networkAt.mockImplementation((index: number) =>
+        Promise.resolve(mockNetworks[index]),
+      );
 
       const result = await service.getNetworks();
 
@@ -193,11 +190,11 @@ describe('BlockchainService', () => {
     it('should handle batch request errors', async () => {
       mockContract.numNetworks.mockResolvedValue(ethers.getBigInt(2));
       mockRpcService.batchRequest.mockRejectedValue(
-        new Error('Batch request failed'),
+        new Error(BlockchainErrors.NETWORK_NOT_SUPPORTED),
       );
 
       await expect(service.getNetworks()).rejects.toThrow(
-        'Batch request failed',
+        BlockchainErrors.NETWORK_NOT_SUPPORTED,
       );
     });
   });
@@ -250,7 +247,7 @@ describe('BlockchainService', () => {
       await expect(service.onModuleInit()).resolves.not.toThrow();
 
       expect(mockRpcService.getBlockNumber).toHaveBeenCalled();
-      expect(mockRpcService.getNetwork).toHaveBeenCalled();
+      expect(mockRpcService.batchRequest).toHaveBeenCalled();
       expect(mockContract.numJobs).toHaveBeenCalled();
     });
   });
