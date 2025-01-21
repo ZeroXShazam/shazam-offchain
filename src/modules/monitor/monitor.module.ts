@@ -7,15 +7,19 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { BlockchainModule } from '../blockchain/blockchain.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import KeyvRedis from '@keyv/redis';
+import { AppConfigModule } from 'src/config/app/config.module';
+import { AppConfigService } from 'src/config/app/config.service';
 
 @Module({
   imports: [
     CacheModule.registerAsync({
-      useFactory: async () => {
+      useFactory: async (appConfigService: AppConfigService) => {
         return {
-          stores: [new KeyvRedis('redis://172.17.0.2:6379')],
+          stores: [new KeyvRedis(appConfigService.redisConfig.url)],
         };
       },
+      inject: [AppConfigService],
+      imports: [AppConfigModule],
     }),
     ScheduleModule.forRoot(),
     BlockchainModule,

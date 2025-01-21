@@ -10,6 +10,9 @@ export const envValidationSchema = Joi.object({
   DISCORD_WEBHOOK_URL: Joi.string().required(),
   SWAGGER_PATH: Joi.string().default('/api'),
   ETHEREUM_RPC_URL: Joi.string().required(),
+  REDIS_URL: Joi.string().default('redis://127.0.0.1:6379'),
+  REDIS_TTL: Joi.number().default(0),
+  REDIS_DB: Joi.number().default(0),
 });
 
 export const configOptions: ConfigModuleOptions = {
@@ -33,6 +36,11 @@ export const configOptions: ConfigModuleOptions = {
       },
       sequencer: {
         address: process.env.SEQUENCER_ADDRESS,
+      },
+      redis: {
+        url: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
+        ttl: process.env.REDIS_TTL || 0,
+        db: process.env.REDIS_DB || 0,
       },
     }),
   ],
