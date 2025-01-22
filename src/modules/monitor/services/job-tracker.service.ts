@@ -5,17 +5,20 @@ import { Cache } from 'cache-manager';
 import { Inject } from '@nestjs/common';
 import { BlockchainService } from '../../blockchain/services/blockchain.service';
 import { DiscordNotifierService } from './discord-notifier.service';
+import { AppConfigService } from '../../../config/app/config.service';
 
 @Injectable()
 export class JobTrackerService implements OnModuleInit {
   private readonly logger = new Logger(JobTrackerService.name);
-  private jobCache: Map<string, Job> = new Map();
-
+  private jobPrefix: string;
   constructor(
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly blockchainService: BlockchainService,
     private readonly discordNotifier: DiscordNotifierService,
-  ) {}
+    private readonly configService: AppConfigService,
+  ) {
+    this.jobPrefix = this.configService.monitorConfig.cacheKeys.jobPrefix;
+  }
 
   async onModuleInit() {
     await this.initializeJobs();
@@ -49,8 +52,7 @@ export class JobTrackerService implements OnModuleInit {
       ...jobData,
     };
 
-    await this.cacheManager.set(`job:${job.id}`, job);
-    this.jobCache.set(job.id, job);
+    await this.cacheManager.set(`${this.jobPrefix}${job.id}`, job);
     return job;
   }
 
@@ -71,7 +73,7 @@ export class JobTrackerService implements OnModuleInit {
       updatedAt: new Date(),
     };
 
-    await this.cacheManager.set(`job:${jobId}`, updatedJob);
+    await this.cacheManager.set(`${this.jobPrefix}${jobId}`, updatedJob);
 
     // Notify Discord about job status update
     await this.discordNotifier.notifyJobUpdate(updatedJob);
@@ -80,13 +82,13 @@ export class JobTrackerService implements OnModuleInit {
   }
 
   async getJob(jobId: string): Promise<Job | null> {
-    return this.cacheManager.get<Job>(`job:${jobId}`);
+    return this.cacheManager.get<Job>(`${this.jobPrefix}${jobId}`);
   }
 
   async getRecentJobs(limit: number = 10): Promise<Job[]> {
-    const jobs = Array.from(this.jobCache.values());
-    return jobs
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, limit);
+    const jobs = await this.cacheManager.mget<Job>(
+      Array.from({ length: limit }, (_, i) => `${this.jobPrefix}${i}`),
+    );
+    return jobs;
   }
 }

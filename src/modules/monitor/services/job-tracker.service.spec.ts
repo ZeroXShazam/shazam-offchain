@@ -5,26 +5,38 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Job, JobStatus } from '../../blockchain/interfaces/job.interface';
 import { DiscordNotifierService } from './discord-notifier.service';
+import { AppConfigService } from '../../../config/app/config.service';
 
 describe('JobTrackerService', () => {
   let service: JobTrackerService;
   let mockBlockchainService: jest.Mocked<BlockchainService>;
   let mockCacheManager: jest.Mocked<Cache>;
   let mockDiscordNotifier: jest.Mocked<DiscordNotifierService>;
+  let mockConfigService: jest.Mocked<AppConfigService>;
 
   beforeEach(async () => {
     mockBlockchainService = {
       getSequencerJobs: jest.fn(),
+      getCurrentBlockNumber: jest.fn(),
     } as any;
 
     mockCacheManager = {
       get: jest.fn(),
       set: jest.fn(),
       del: jest.fn(),
+      mget: jest.fn(),
     } as any;
 
     mockDiscordNotifier = {
       notifyJobUpdate: jest.fn(),
+    } as any;
+
+    mockConfigService = {
+      monitorConfig: {
+        cacheKeys: {
+          jobPrefix: 'job:',
+        },
+      },
     } as any;
 
     const module: TestingModule = await Test.createTestingModule({
@@ -41,6 +53,10 @@ describe('JobTrackerService', () => {
         {
           provide: DiscordNotifierService,
           useValue: mockDiscordNotifier,
+        },
+        {
+          provide: AppConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();
@@ -199,28 +215,36 @@ describe('JobTrackerService', () => {
   });
 
   describe('getRecentJobs', () => {
-    const mockJobs: Job[] = [
-      {
-        id: 'job_1',
-        status: JobStatus.COMPLETED,
-        blockNumber: 1001,
-        createdAt: new Date('2024-01-02'),
-        updatedAt: new Date('2024-01-02'),
-        metadata: { some: 'data' },
-      },
-      {
-        id: 'job_2',
-        status: JobStatus.PENDING,
-        blockNumber: 1000,
-        createdAt: new Date('2024-01-01'),
-        updatedAt: new Date('2024-01-01'),
-        metadata: { some: 'other_data' },
-      },
-    ];
+    let localMockJobs: Job[];
 
     beforeEach(() => {
-      mockJobs.forEach((job) => {
-        (service as any).jobCache.set(job.id, job);
+      localMockJobs = [
+        {
+          id: 'job_1',
+          status: JobStatus.COMPLETED,
+          blockNumber: 1001,
+          createdAt: new Date('2024-01-02'),
+          updatedAt: new Date('2024-01-02'),
+          metadata: { some: 'data' },
+        },
+        {
+          id: 'job_2',
+          status: JobStatus.PENDING,
+          blockNumber: 1000,
+          createdAt: new Date('2024-01-01'),
+          updatedAt: new Date('2024-01-01'),
+          metadata: { some: 'other_data' },
+        },
+      ];
+
+      mockCacheManager.mget.mockImplementation((keys: string[]) => {
+        const limitedJobs = localMockJobs.slice(0, keys.length);
+        return Promise.resolve(limitedJobs as [unknown]);
+      });
+
+      mockCacheManager.del.mockImplementation((key: string) => {
+        localMockJobs = localMockJobs.filter((job) => job.id !== key);
+        return Promise.resolve(true);
       });
     });
 
@@ -240,7 +264,8 @@ describe('JobTrackerService', () => {
     });
 
     it('should handle empty cache', async () => {
-      (service as any).jobCache.clear();
+      (service as any).cacheManager.del('job_1');
+      (service as any).cacheManager.del('job_2');
 
       const result = await service.getRecentJobs();
 

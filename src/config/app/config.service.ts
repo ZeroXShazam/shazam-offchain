@@ -21,9 +21,19 @@ export class AppConfigService {
   get discordWebhookUrl(): string {
     return this.configService.get('discord.webhookUrl');
   }
-  get ethereumRpcUrl(): string {
-    return this.configService.get('rpc.ethereum');
+
+  get rpcConfig(): {
+    url: string;
+    maxRetries: number;
+    retryDelay: number;
+  } {
+    return {
+      url: this.configService.get('rpc.url'),
+      maxRetries: this.configService.get('rpc.maxRetries'),
+      retryDelay: this.configService.get('rpc.retryDelay'),
+    };
   }
+
   get sequencerAddress(): string {
     return this.configService.get('sequencer.address');
   }
@@ -32,6 +42,22 @@ export class AppConfigService {
       url: this.configService.get('redis.url'),
       ttl: this.configService.get('redis.ttl'),
       db: this.configService.get('redis.db'),
+    };
+  }
+  get monitorConfig(): {
+    maxInitialBlocks: number;
+    maxRegularBlocks: number;
+    batchSize: number;
+    cacheKeys: {
+      blockPrefix: string;
+      jobPrefix: string;
+    };
+  } {
+    return {
+      maxInitialBlocks: this.configService.get('monitor.maxInitialBlocks'),
+      maxRegularBlocks: this.configService.get('monitor.maxRegularBlocks'),
+      batchSize: this.configService.get('monitor.batchSize'),
+      cacheKeys: this.configService.get('monitor.cacheKeys'),
     };
   }
 }

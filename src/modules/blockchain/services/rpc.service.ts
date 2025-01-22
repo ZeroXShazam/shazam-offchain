@@ -1,14 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ethers } from 'ethers';
 import { BlockchainErrors } from '../constants/errors.constant';
+import { AppConfigService } from '../../../config/app/config.service';
 
 @Injectable()
 export class RpcService {
   private readonly logger = new Logger(RpcService.name);
-  private readonly maxRetries = 3;
-  private readonly retryDelay = 1000; // 1 second
+  private readonly maxRetries: number;
+  private readonly retryDelay: number;
 
-  constructor(private readonly provider: ethers.JsonRpcProvider) {}
+  constructor(
+    private readonly provider: ethers.JsonRpcProvider,
+    private readonly configService: AppConfigService,
+  ) {
+    this.maxRetries = this.configService.rpcConfig.maxRetries;
+    this.retryDelay = this.configService.rpcConfig.retryDelay;
+  }
 
   // Process requests completely sequentially
   async batchRequest<T>(requests: (() => Promise<T>)[]): Promise<T[]> {

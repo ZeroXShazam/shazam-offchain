@@ -8,7 +8,7 @@ import { AppConfigService } from 'src/config/app/config.service';
     {
       provide: ethers.JsonRpcProvider,
       useFactory: async (configService: AppConfigService) => {
-        const ethereumRpcUrl = configService.ethereumRpcUrl;
+        const ethereumRpcUrl = configService.rpcConfig.url;
         if (!ethereumRpcUrl) {
           throw new Error('Ethereum RPC URL not configured');
         }

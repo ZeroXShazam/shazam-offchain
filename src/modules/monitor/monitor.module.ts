@@ -33,6 +33,6 @@ import { DiscordNotifierService } from './services/discord-notifier.service';
     JobTrackerService,
     DiscordNotifierService,
   ],
-  exports: [MonitorService],
+  exports: [MonitorService, DiscordNotifierService],
 })
 export class MonitorModule {}

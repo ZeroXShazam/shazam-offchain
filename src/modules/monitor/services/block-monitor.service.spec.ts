@@ -5,12 +5,14 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { BlockData } from '../interfaces/block-data.interface';
 import { DiscordNotifierService } from './discord-notifier.service';
+import { AppConfigService } from '../../../config/app/config.service';
 
 describe('BlockMonitorService', () => {
   let service: BlockMonitorService;
   let mockBlockchainService: jest.Mocked<BlockchainService>;
   let mockCacheManager: jest.Mocked<Cache>;
   let mockDiscordNotifier: jest.Mocked<DiscordNotifierService>;
+  let mockConfigService: jest.Mocked<AppConfigService>;
 
   beforeEach(async () => {
     mockBlockchainService = {
@@ -27,6 +29,13 @@ describe('BlockMonitorService', () => {
     mockDiscordNotifier = {
       notifyNewBlock: jest.fn(),
     } as any;
+    mockConfigService = {
+      monitorConfig: {
+        cacheKeys: {
+          blockPrefix: 'block:',
+        },
+      },
+    } as any;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -42,6 +51,10 @@ describe('BlockMonitorService', () => {
         {
           provide: DiscordNotifierService,
           useValue: mockDiscordNotifier,
+        },
+        {
+          provide: AppConfigService,
+          useValue: mockConfigService,
         },
       ],
     }).compile();

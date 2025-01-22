@@ -13,15 +13,19 @@ export class BlockchainService implements OnModuleInit {
   private readonly logger = new Logger(BlockchainService.name);
   private sequencer: ethers.Contract & ISequencer;
   private lastProcessedBlock: number | null = null;
-  private readonly MAX_INITIAL_BLOCKS = 1000;
-  private readonly MAX_REGULAR_BLOCKS = 100; // Regular update block range
-  private readonly BATCH_SIZE = 2; // DRPC limitation
+  private maxInitialBlocks: number;
+  private maxRegularBlocks: number;
+  private batchSize: number;
 
   constructor(
     private readonly provider: ethers.JsonRpcProvider,
     private readonly configService: AppConfigService,
     private readonly rpcService: RpcService,
-  ) {}
+  ) {
+    this.maxInitialBlocks = this.configService.monitorConfig.maxInitialBlocks;
+    this.maxRegularBlocks = this.configService.monitorConfig.maxRegularBlocks;
+    this.batchSize = this.configService.monitorConfig.batchSize;
+  }
 
   async onModuleInit() {
     try {
@@ -50,7 +54,7 @@ export class BlockchainService implements OnModuleInit {
   private async bootstrapJobTracking() {
     try {
       const currentBlock = await this.getCurrentBlockNumber();
-      const startBlock = currentBlock - this.MAX_INITIAL_BLOCKS;
+      const startBlock = currentBlock - this.maxInitialBlocks;
 
       this.logger.log(
         `Bootstrapping job tracking from block ${startBlock} to ${currentBlock}`,
@@ -77,7 +81,7 @@ export class BlockchainService implements OnModuleInit {
       }
 
       const blocksToProcess = currentBlock - this.lastProcessedBlock;
-      if (blocksToProcess > this.MAX_REGULAR_BLOCKS) {
+      if (blocksToProcess > this.maxRegularBlocks) {
         this.logger.warn(`Large block gap detected: ${blocksToProcess} blocks`);
       }
 
@@ -85,7 +89,7 @@ export class BlockchainService implements OnModuleInit {
       let fromBlock = this.lastProcessedBlock + 1;
       while (fromBlock < currentBlock) {
         const toBlock = Math.min(
-          fromBlock + this.MAX_REGULAR_BLOCKS - 1,
+          fromBlock + this.maxRegularBlocks - 1,
           currentBlock,
         );
         await this.processBlockRange(fromBlock, toBlock);
@@ -202,8 +206,8 @@ export class BlockchainService implements OnModuleInit {
       const count = Number(networkCount);
       const networks: string[] = [];
       // Process in batches of 3 (DRPC limitation)
-      for (let i = 0; i < count; i += this.BATCH_SIZE) {
-        const batchSize = Math.min(this.BATCH_SIZE, count - i);
+      for (let i = 0; i < count; i += this.batchSize) {
+        const batchSize = Math.min(this.batchSize, count - i);
         const batchRequests = Array.from(
           { length: batchSize },
           (_, index) => () => this.sequencer.networkAt(i + index),
@@ -213,7 +217,7 @@ export class BlockchainService implements OnModuleInit {
         networks.push(...batchResults);
 
         // Add delay between batches if there are more to process
-        if (i + this.BATCH_SIZE < count) {
+        if (i + this.batchSize < count) {
           await new Promise((resolve) => setTimeout(resolve, 500));
         }
       }
