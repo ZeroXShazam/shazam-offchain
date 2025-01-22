@@ -27,4 +27,11 @@ export class AppConfigService {
   get sequencerAddress(): string {
     return this.configService.get('sequencer.address');
   }
+  get redisConfig(): { url: string; ttl: number; db: number } {
+    return {
+      url: this.configService.get('redis.url'),
+      ttl: this.configService.get('redis.ttl'),
+      db: this.configService.get('redis.db'),
+    };
+  }
 }
