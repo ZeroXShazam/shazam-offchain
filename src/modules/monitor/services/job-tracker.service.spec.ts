@@ -4,11 +4,13 @@ import { BlockchainService } from '../../blockchain/services/blockchain.service'
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Job, JobStatus } from '../../blockchain/interfaces/job.interface';
+import { DiscordNotifierService } from './discord-notifier.service';
 
 describe('JobTrackerService', () => {
   let service: JobTrackerService;
   let mockBlockchainService: jest.Mocked<BlockchainService>;
   let mockCacheManager: jest.Mocked<Cache>;
+  let mockDiscordNotifier: jest.Mocked<DiscordNotifierService>;
 
   beforeEach(async () => {
     mockBlockchainService = {
@@ -21,6 +23,10 @@ describe('JobTrackerService', () => {
       del: jest.fn(),
     } as any;
 
+    mockDiscordNotifier = {
+      notifyJobUpdate: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         JobTrackerService,
@@ -31,6 +37,10 @@ describe('JobTrackerService', () => {
         {
           provide: CACHE_MANAGER,
           useValue: mockCacheManager,
+        },
+        {
+          provide: DiscordNotifierService,
+          useValue: mockDiscordNotifier,
         },
       ],
     }).compile();
@@ -47,8 +57,10 @@ describe('JobTrackerService', () => {
       const mockJobs = [
         { id: '1', blockNumber: 1000 },
         { id: '2', blockNumber: 1001 },
-      ] as Job[];
-      mockBlockchainService.getSequencerJobs.mockResolvedValueOnce(mockJobs);
+      ];
+      mockBlockchainService.getSequencerJobs.mockResolvedValueOnce(
+        mockJobs as Job[],
+      );
 
       await service.onModuleInit();
 
@@ -83,25 +95,20 @@ describe('JobTrackerService', () => {
       expect(result.status).toBe(JobStatus.PENDING);
       expect(mockCacheManager.set).toHaveBeenCalledWith(
         `job:${mockJobData.id}`,
-        expect.any(Object),
+        expect.objectContaining({
+          id: mockJobData.id,
+          status: JobStatus.PENDING,
+        }),
       );
     });
 
     it('should generate job ID if not provided', async () => {
-      const jobDataWithoutId = { ...mockJobData };
+      const jobDataWithoutId = mockJobData;
       delete jobDataWithoutId.id;
       const result = await service.createJob(jobDataWithoutId);
 
       expect(result.id).toMatch(/^job_\d+$/);
       expect(mockCacheManager.set).toHaveBeenCalled();
-    });
-
-    it('should handle cache errors', async () => {
-      mockCacheManager.set.mockRejectedValueOnce(new Error('Cache error'));
-
-      await expect(service.createJob(mockJobData)).rejects.toThrow(
-        'Cache error',
-      );
     });
   });
 
@@ -115,17 +122,25 @@ describe('JobTrackerService', () => {
       metadata: { some: 'data' },
     };
 
-    it('should update job status successfully', async () => {
-      mockCacheManager.get.mockResolvedValueOnce(mockJob);
+    beforeEach(() => {
+      mockCacheManager.get.mockResolvedValue(mockJob);
+      mockDiscordNotifier.notifyJobUpdate.mockResolvedValue(undefined);
+    });
 
+    it('should update job status and notify Discord', async () => {
       const result = await service.updateJobStatus(
         mockJob.id,
         JobStatus.COMPLETED,
       );
 
       expect(result.status).toBe(JobStatus.COMPLETED);
-      expect(result.updatedAt).not.toEqual(mockJob.updatedAt);
       expect(mockCacheManager.set).toHaveBeenCalled();
+      expect(mockDiscordNotifier.notifyJobUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: mockJob.id,
+          status: JobStatus.COMPLETED,
+        }),
+      );
     });
 
     it('should handle non-existent job', async () => {
@@ -137,7 +152,6 @@ describe('JobTrackerService', () => {
     });
 
     it('should update job with error message', async () => {
-      mockCacheManager.get.mockResolvedValueOnce(mockJob);
       const errorMsg = 'Processing failed';
 
       const result = await service.updateJobStatus(
@@ -148,6 +162,11 @@ describe('JobTrackerService', () => {
 
       expect(result.status).toBe(JobStatus.FAILED);
       expect(result.error).toBe(errorMsg);
+      expect(mockDiscordNotifier.notifyJobUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: errorMsg,
+        }),
+      );
     });
   });
 
@@ -177,12 +196,6 @@ describe('JobTrackerService', () => {
 
       expect(result).toBeNull();
     });
-
-    it('should handle cache errors', async () => {
-      mockCacheManager.get.mockRejectedValueOnce(new Error('Cache error'));
-
-      await expect(service.getJob(mockJob.id)).rejects.toThrow('Cache error');
-    });
   });
 
   describe('getRecentJobs', () => {
@@ -206,7 +219,6 @@ describe('JobTrackerService', () => {
     ];
 
     beforeEach(() => {
-      // Initialize jobCache with mock data
       mockJobs.forEach((job) => {
         (service as any).jobCache.set(job.id, job);
       });

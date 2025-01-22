@@ -4,6 +4,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Inject } from '@nestjs/common';
 import { BlockchainService } from '../../blockchain/services/blockchain.service';
+import { DiscordNotifierService } from './discord-notifier.service';
 
 @Injectable()
 export class JobTrackerService implements OnModuleInit {
@@ -13,6 +14,7 @@ export class JobTrackerService implements OnModuleInit {
   constructor(
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly blockchainService: BlockchainService,
+    private readonly discordNotifier: DiscordNotifierService,
   ) {}
 
   async onModuleInit() {
@@ -70,6 +72,10 @@ export class JobTrackerService implements OnModuleInit {
     };
 
     await this.cacheManager.set(`job:${jobId}`, updatedJob);
+
+    // Notify Discord about job status update
+    await this.discordNotifier.notifyJobUpdate(updatedJob);
+
     return updatedJob;
   }
 
