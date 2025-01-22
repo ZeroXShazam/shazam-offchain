@@ -87,11 +87,22 @@ export class BlockMonitorService implements OnModuleInit {
 
       try {
         const cacheKey = `${this.CACHE_BLOCK_PREFIX}${blockNumber}`;
-        const blockData = await this.cacheManager.get<BlockData>(cacheKey);
+        const cachedData = await this.cacheManager.get<string>(cacheKey);
 
-        if (blockData) {
-          this.logger.debug(`Found block ${blockNumber} in cache`);
-          blocks.push(blockData);
+        if (cachedData) {
+          try {
+            const blockData = JSON.parse(cachedData);
+            console.log(blockData);
+            blocks.push(blockData);
+            this.logger.debug(
+              `Found and parsed block ${blockNumber} from cache`,
+            );
+          } catch (parseError) {
+            this.logger.error(
+              `Error parsing cached block ${blockNumber}:`,
+              parseError,
+            );
+          }
         } else {
           this.logger.debug(`Block ${blockNumber} not found in cache`);
         }
