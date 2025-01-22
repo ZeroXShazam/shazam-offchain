@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import KeyvRedis from '@keyv/redis';
 import { AppConfigModule } from 'src/config/app/config.module';
 import { AppConfigService } from 'src/config/app/config.service';
+import { DiscordNotifierService } from './services/discord-notifier.service';
 
 @Module({
   imports: [
@@ -23,9 +24,15 @@ import { AppConfigService } from 'src/config/app/config.service';
     }),
     ScheduleModule.forRoot(),
     BlockchainModule,
+    AppConfigModule,
   ],
   controllers: [MonitorController],
-  providers: [MonitorService, BlockMonitorService, JobTrackerService],
+  providers: [
+    MonitorService,
+    BlockMonitorService,
+    JobTrackerService,
+    DiscordNotifierService,
+  ],
   exports: [MonitorService],
 })
 export class MonitorModule {}

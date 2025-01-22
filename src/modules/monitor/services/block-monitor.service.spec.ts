@@ -4,11 +4,13 @@ import { BlockchainService } from '../../blockchain/services/blockchain.service'
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { BlockData } from '../interfaces/block-data.interface';
+import { DiscordNotifierService } from './discord-notifier.service';
 
 describe('BlockMonitorService', () => {
   let service: BlockMonitorService;
   let mockBlockchainService: jest.Mocked<BlockchainService>;
   let mockCacheManager: jest.Mocked<Cache>;
+  let mockDiscordNotifier: jest.Mocked<DiscordNotifierService>;
 
   beforeEach(async () => {
     mockBlockchainService = {
@@ -22,6 +24,10 @@ describe('BlockMonitorService', () => {
       del: jest.fn(),
     } as any;
 
+    mockDiscordNotifier = {
+      notifyNewBlock: jest.fn(),
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BlockMonitorService,
@@ -32,6 +38,10 @@ describe('BlockMonitorService', () => {
         {
           provide: CACHE_MANAGER,
           useValue: mockCacheManager,
+        },
+        {
+          provide: DiscordNotifierService,
+          useValue: mockDiscordNotifier,
         },
       ],
     }).compile();
@@ -78,6 +88,7 @@ describe('BlockMonitorService', () => {
 
       expect(mockBlockchainService.getBlock).toHaveBeenCalled();
       expect(mockCacheManager.set).toHaveBeenCalled();
+      expect(mockDiscordNotifier.notifyNewBlock).toHaveBeenCalled();
     });
 
     it('should not process blocks when already monitoring', async () => {
@@ -110,15 +121,29 @@ describe('BlockMonitorService', () => {
     });
 
     it('should return cached blocks', async () => {
-      mockCacheManager.get.mockResolvedValue(JSON.stringify(mockBlock));
+      mockCacheManager.get.mockResolvedValue([JSON.stringify(mockBlock)]);
+
       const blocks = await service.getRecentBlocks(1);
+
       expect(blocks).toHaveLength(1);
       expect(blocks[0]).toEqual(mockBlock);
       expect(mockCacheManager.get).toHaveBeenCalledWith('block:1000');
     });
 
-    it('should handle cache misses', async () => {
+    it('should handle empty array from cache', async () => {
+      mockCacheManager.get.mockResolvedValue([]);
+      const blocks = await service.getRecentBlocks(1);
+      expect(blocks).toHaveLength(0);
+    });
+
+    it('should handle null from cache', async () => {
       mockCacheManager.get.mockResolvedValue(null);
+      const blocks = await service.getRecentBlocks(1);
+      expect(blocks).toHaveLength(0);
+    });
+
+    it('should handle invalid JSON in cache', async () => {
+      mockCacheManager.get.mockResolvedValue(['invalid json']);
       const blocks = await service.getRecentBlocks(1);
       expect(blocks).toHaveLength(0);
     });

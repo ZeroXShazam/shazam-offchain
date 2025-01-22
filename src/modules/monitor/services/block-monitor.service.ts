@@ -5,6 +5,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Inject } from '@nestjs/common';
 import { BlockData } from '../interfaces/block-data.interface';
+import { DiscordNotifierService } from './discord-notifier.service';
 
 @Injectable()
 export class BlockMonitorService implements OnModuleInit {
@@ -16,6 +17,7 @@ export class BlockMonitorService implements OnModuleInit {
   constructor(
     private readonly blockchainService: BlockchainService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    private readonly discordNotifier: DiscordNotifierService,
   ) {}
 
   async onModuleInit() {
@@ -66,8 +68,12 @@ export class BlockMonitorService implements OnModuleInit {
         };
 
         const cacheKey = `${this.CACHE_BLOCK_PREFIX}${blockNumber}`;
-        await this.cacheManager.set(cacheKey, blockData);
-        this.logger.debug(`Cached block ${blockNumber}`);
+        await this.cacheManager.set(cacheKey, [JSON.stringify(blockData)]);
+
+        // Notify Discord about new block
+        await this.discordNotifier.notifyNewBlock(blockData);
+
+        this.logger.debug(`Cached and notified block ${blockNumber}`);
       } catch (error) {
         this.logger.error(`Failed to process block ${blockNumber}:`, error);
       }
@@ -92,7 +98,6 @@ export class BlockMonitorService implements OnModuleInit {
         if (cachedData) {
           try {
             const blockData = JSON.parse(cachedData);
-            console.log(blockData);
             blocks.push(blockData);
             this.logger.debug(
               `Found and parsed block ${blockNumber} from cache`,
