@@ -13,6 +13,13 @@ export const envValidationSchema = Joi.object({
   REDIS_URL: Joi.string().default('redis://127.0.0.1:6379'),
   REDIS_TTL: Joi.number().default(0),
   REDIS_DB: Joi.number().default(0),
+  MAX_RETRIES: Joi.number().default(3),
+  RETRY_DELAY: Joi.number().default(1000),
+  MAX_INITIAL_BLOCKS: Joi.number().default(1000),
+  MAX_REGULAR_BLOCKS: Joi.number().default(100),
+  BATCH_SIZE: Joi.number().default(2),
+  JOB_PREFIX: Joi.string().default('job:'),
+  BLOCK_PREFIX: Joi.string().default('block:'),
 });
 
 export const configOptions: ConfigModuleOptions = {
@@ -32,7 +39,9 @@ export const configOptions: ConfigModuleOptions = {
         webhookUrl: process.env.DISCORD_WEBHOOK_URL,
       },
       rpc: {
-        ethereum: process.env.ETHEREUM_RPC_URL,
+        url: process.env.ETHEREUM_RPC_URL,
+        maxRetries: parseInt(process.env.MAX_RETRIES, 10) || 3,
+        retryDelay: parseInt(process.env.RETRY_DELAY, 10) || 1000,
       },
       sequencer: {
         address: process.env.SEQUENCER_ADDRESS,
@@ -41,6 +50,15 @@ export const configOptions: ConfigModuleOptions = {
         url: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
         ttl: process.env.REDIS_TTL || 0,
         db: process.env.REDIS_DB || 0,
+      },
+      monitor: {
+        maxInitialBlocks: parseInt(process.env.MAX_INITIAL_BLOCKS, 10) || 1000,
+        maxRegularBlocks: parseInt(process.env.MAX_REGULAR_BLOCKS, 10) || 100,
+        batchSize: parseInt(process.env.BATCH_SIZE, 10) || 2,
+        cacheKeys: {
+          blockPrefix: 'block:',
+          jobPrefix: 'job:',
+        },
       },
     }),
   ],

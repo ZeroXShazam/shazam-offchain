@@ -42,8 +42,19 @@ describe('BlockchainService', () => {
       get sequencerAddress() {
         return '0x78';
       },
-      get ethereumRpcUrl() {
-        return 'http://localhost:8545';
+      get rpcConfig() {
+        return {
+          url: 'http://localhost:8545',
+          maxRetries: 3,
+          retryDelay: 1000,
+        };
+      },
+      get monitorConfig() {
+        return {
+          maxInitialBlocks: 1000,
+          maxRegularBlocks: 100,
+          batchSize: 2,
+        };
       },
     } as unknown as jest.Mocked<AppConfigService>;
 
@@ -182,6 +193,7 @@ describe('BlockchainService', () => {
       );
 
       const result = await service.getNetworks();
+      console.log(result);
 
       expect(result).toEqual(mockNetworks);
       expect(result).toHaveLength(mockNetworks.length);

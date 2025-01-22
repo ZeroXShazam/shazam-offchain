@@ -2,11 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { RpcService } from '../services/rpc.service';
 import { ethers } from 'ethers';
 import { BlockchainErrors } from '../constants/errors.constant';
+import { AppConfigService } from '../../../config/app/config.service';
 
 describe('RpcService', () => {
   let service: RpcService;
   let mockProvider: jest.Mocked<ethers.JsonRpcProvider>;
-
+  let mockConfigService: jest.Mocked<AppConfigService>;
   beforeEach(async () => {
     mockProvider = {
       getBlockNumber: jest.fn(),
@@ -14,11 +15,22 @@ describe('RpcService', () => {
       getBlock: jest.fn(),
     } as any;
 
+    mockConfigService = {
+      rpcConfig: {
+        maxRetries: 3,
+        retryDelay: 1000,
+      },
+    } as any;
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         {
           provide: ethers.JsonRpcProvider,
           useValue: mockProvider,
+        },
+        {
+          provide: AppConfigService,
+          useValue: mockConfigService,
         },
         RpcService,
       ],

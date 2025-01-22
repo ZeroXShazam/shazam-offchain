@@ -6,19 +6,25 @@ import { Cache } from 'cache-manager';
 import { Inject } from '@nestjs/common';
 import { BlockData } from '../interfaces/block-data.interface';
 import { DiscordNotifierService } from './discord-notifier.service';
-import { CACHE_KEYS } from '../constants/cache-keys.constants';
+import { AppConfigService } from '../../../config/app/config.service';
 
 @Injectable()
 export class BlockMonitorService implements OnModuleInit {
   private readonly logger = new Logger(BlockMonitorService.name);
   private isMonitoring = false;
   private lastProcessedBlock: number | null = null;
+  private blockPrefix: string;
+  private maxInitialBlocks: number;
 
   constructor(
     private readonly blockchainService: BlockchainService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly discordNotifier: DiscordNotifierService,
-  ) {}
+    private readonly configService: AppConfigService,
+  ) {
+    this.blockPrefix = this.configService.monitorConfig.cacheKeys.blockPrefix;
+    this.maxInitialBlocks = this.configService.monitorConfig.maxInitialBlocks;
+  }
 
   async onModuleInit() {
     await this.startMonitoring();
@@ -27,7 +33,7 @@ export class BlockMonitorService implements OnModuleInit {
   async startMonitoring() {
     if (!this.lastProcessedBlock) {
       const currentBlock = await this.blockchainService.getCurrentBlockNumber();
-      this.lastProcessedBlock = currentBlock - 10; // Start from 10 blocks behind
+      this.lastProcessedBlock = currentBlock - this.maxInitialBlocks; // Start from 10 blocks behind
       this.logger.log(`Starting monitor from block ${this.lastProcessedBlock}`);
     }
 
@@ -67,7 +73,7 @@ export class BlockMonitorService implements OnModuleInit {
           transactions: block.transactions as string[],
         };
 
-        const cacheKey = `${CACHE_KEYS.BLOCK_PREFIX}${blockNumber}`;
+        const cacheKey = `${this.blockPrefix}${blockNumber}`;
         await this.cacheManager.set(cacheKey, [JSON.stringify(blockData)]);
 
         // Notify Discord about new block
@@ -92,7 +98,7 @@ export class BlockMonitorService implements OnModuleInit {
       if (blockNumber < 0) break;
 
       try {
-        const cacheKey = `${CACHE_KEYS.BLOCK_PREFIX}${blockNumber}`;
+        const cacheKey = `${this.blockPrefix}${blockNumber}`;
         const cachedData = await this.cacheManager.get<string>(cacheKey);
 
         if (cachedData) {
