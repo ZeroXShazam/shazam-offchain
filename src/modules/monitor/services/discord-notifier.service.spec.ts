@@ -78,7 +78,7 @@ describe('DiscordNotifierService', () => {
     });
   });
 
-  describe('notifyJobUpdate', () => {
+  describe('notifyInactiveJob', () => {
     const mockJob: Job = {
       id: 'job_1',
       status: JobStatus.COMPLETED,
@@ -88,37 +88,11 @@ describe('DiscordNotifierService', () => {
       metadata: { some: 'data' },
     };
 
-    it('should send job notification', async () => {
-      await service.notifyJobUpdate(mockJob);
+    it('should not send notification when blocks are below threshold', async () => {
+      const currentBlock = 1010; // Only 10 blocks after job.blockNumber
+      await service.notifyInactiveJob(mockJob, currentBlock);
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        mockConfigService.discordWebhookUrl,
-        expect.objectContaining({
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        }),
-      );
-    });
-
-    it('should handle failed jobs', async () => {
-      const failedJob: Job = {
-        ...mockJob,
-        status: JobStatus.FAILED,
-        error: 'Processing failed',
-      };
-
-      await service.notifyJobUpdate(failedJob);
-
-      expect(mockFetch).toHaveBeenCalled();
-      const payload = JSON.parse(mockFetch.mock.calls[0][1].body);
-      expect(payload.embeds[0].fields).toContainEqual(
-        expect.objectContaining({
-          name: 'Error',
-          value: 'Processing failed',
-        }),
-      );
+      expect(mockFetch).not.toHaveBeenCalled();
     });
   });
 });

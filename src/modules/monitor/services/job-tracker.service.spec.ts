@@ -28,7 +28,7 @@ describe('JobTrackerService', () => {
     } as any;
 
     mockDiscordNotifier = {
-      notifyJobUpdate: jest.fn(),
+      notifyInactiveJob: jest.fn(),
     } as any;
 
     mockConfigService = {
@@ -140,10 +140,11 @@ describe('JobTrackerService', () => {
 
     beforeEach(() => {
       mockCacheManager.get.mockResolvedValue(mockJob);
-      mockDiscordNotifier.notifyJobUpdate.mockResolvedValue(undefined);
+      mockDiscordNotifier.notifyInactiveJob.mockResolvedValue(undefined);
     });
 
     it('should update job status and notify Discord', async () => {
+      mockBlockchainService.getCurrentBlockNumber.mockResolvedValueOnce(1000);
       const result = await service.updateJobStatus(
         mockJob.id,
         JobStatus.COMPLETED,
@@ -151,11 +152,9 @@ describe('JobTrackerService', () => {
 
       expect(result.status).toBe(JobStatus.COMPLETED);
       expect(mockCacheManager.set).toHaveBeenCalled();
-      expect(mockDiscordNotifier.notifyJobUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: mockJob.id,
-          status: JobStatus.COMPLETED,
-        }),
+      expect(mockDiscordNotifier.notifyInactiveJob).toHaveBeenCalledWith(
+        result,
+        1000,
       );
     });
 
@@ -169,7 +168,7 @@ describe('JobTrackerService', () => {
 
     it('should update job with error message', async () => {
       const errorMsg = 'Processing failed';
-
+      mockBlockchainService.getCurrentBlockNumber.mockResolvedValueOnce(1000);
       const result = await service.updateJobStatus(
         mockJob.id,
         JobStatus.FAILED,
@@ -178,10 +177,9 @@ describe('JobTrackerService', () => {
 
       expect(result.status).toBe(JobStatus.FAILED);
       expect(result.error).toBe(errorMsg);
-      expect(mockDiscordNotifier.notifyJobUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          error: errorMsg,
-        }),
+      expect(mockDiscordNotifier.notifyInactiveJob).toHaveBeenCalledWith(
+        result,
+        1000,
       );
     });
   });

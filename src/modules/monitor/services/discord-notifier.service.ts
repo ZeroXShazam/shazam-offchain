@@ -1,82 +1,86 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../../config/app/config.service';
+import { Job } from '../../blockchain/interfaces/job.interface';
 import { BlockData } from '../interfaces/block-data.interface';
-import { Job, JobStatus } from '../../blockchain/interfaces/job.interface';
 
 @Injectable()
 export class DiscordNotifierService {
   private readonly logger = new Logger(DiscordNotifierService.name);
   private readonly webhookUrl: string;
+  private readonly CONSECUTIVE_BLOCKS_THRESHOLD = 1000;
+  private notifiedJobs = new Set<string>();
 
   constructor(private readonly configService: AppConfigService) {
     this.webhookUrl = this.configService.discordWebhookUrl;
   }
 
   async notifyNewBlock(block: BlockData): Promise<void> {
-    try {
-      const embed = {
-        title: `🆕 New Block #${block.number}`,
-        color: 3447003, // Blue
-        fields: [
-          {
-            name: 'Hash',
-            value: block.hash,
-          },
-          {
-            name: 'Timestamp',
-            value: new Date(block.timestamp * 1000).toISOString(),
-          },
-          {
-            name: 'Transactions',
-            value: `${block.transactions.length} transactions`,
-          },
-        ],
-        timestamp: new Date().toISOString(),
-      };
+    // Only log block processing, don't send notification
+    this.logger.debug(`Processing block ${block.number}`);
 
-      await this.sendDiscordMessage({ embeds: [embed] });
-    } catch (error) {
-      this.logger.error('Failed to send block notification to Discord:', error);
-      throw error;
+    const embed = {
+      title: `🆕 New Block #${block.number}`,
+      color: 3447003, // Blue
+      fields: [
+        {
+          name: 'Hash',
+          value: block.hash,
+        },
+        {
+          name: 'Timestamp',
+          value: new Date(block.timestamp * 1000).toISOString(),
+        },
+        {
+          name: 'Transactions',
+          value: `${block.transactions.length} transactions`,
+        },
+      ],
+      timestamp: new Date().toISOString(),
+    };
+
+    await this.sendDiscordMessage({ embeds: [embed] });
+  }
+
+  async notifyInactiveJob(job: Job, currentBlock: number): Promise<void> {
+    const blocksSinceLastWork = currentBlock - job.blockNumber;
+
+    // Only notify if we haven't already and blocks exceed threshold
+    if (
+      blocksSinceLastWork >= this.CONSECUTIVE_BLOCKS_THRESHOLD &&
+      !this.notifiedJobs.has(job.id)
+    ) {
+      try {
+        const embed = {
+          title: `🚨 Inactive Job Alert`,
+          color: 15158332, // Red
+          fields: [
+            {
+              name: 'Job ID',
+              value: job.id,
+            },
+            {
+              name: 'Blocks Without Work',
+              value: `${blocksSinceLastWork} blocks`,
+            },
+            {
+              name: 'Last Worked At',
+              value: `Block ${job.blockNumber}`,
+            },
+          ],
+          timestamp: new Date().toISOString(),
+        };
+
+        await this.sendDiscordMessage({ embeds: [embed] });
+        this.notifiedJobs.add(job.id);
+      } catch (error) {
+        this.logger.error('Failed to send inactive job alert:', error);
+      }
     }
   }
 
-  async notifyJobUpdate(job: Job): Promise<void> {
-    try {
-      const statusEmoji = this.getStatusEmoji(job.status);
-      const statusColor = this.getStatusColor(job.status);
-
-      const embed = {
-        title: `${statusEmoji} Job Update: ${job.id}`,
-        color: statusColor,
-        fields: [
-          {
-            name: 'Status',
-            value: job.status,
-          },
-          {
-            name: 'Block Number',
-            value: job.blockNumber.toString(),
-          },
-          {
-            name: 'Updated At',
-            value: job.updatedAt.toISOString(),
-          },
-        ],
-        timestamp: new Date().toISOString(),
-      };
-
-      if (job.error) {
-        embed.fields.push({
-          name: 'Error',
-          value: job.error,
-        });
-      }
-
-      await this.sendDiscordMessage({ embeds: [embed] });
-    } catch (error) {
-      this.logger.error('Failed to send job notification to Discord:', error);
-    }
+  // Reset notification status when job becomes active
+  resetJobNotification(jobId: string): void {
+    this.notifiedJobs.delete(jobId);
   }
 
   private async sendDiscordMessage(payload: any): Promise<void> {
@@ -85,47 +89,16 @@ export class DiscordNotifierService {
       return;
     }
 
-    try {
-      const response = await fetch(this.webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-      });
+    const response = await fetch(this.webhookUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
 
-      if (!response.ok) {
-        throw new Error(`Discord API responded with status ${response.status}`);
-      }
-    } catch (error) {
-      this.logger.error('Failed to send Discord message:', error);
-      throw error;
-    }
-  }
-
-  private getStatusEmoji(status: JobStatus): string {
-    switch (status) {
-      case JobStatus.COMPLETED:
-        return '✅';
-      case JobStatus.FAILED:
-        return '❌';
-      case JobStatus.PENDING:
-        return '⏳';
-      default:
-        return '❓';
-    }
-  }
-
-  private getStatusColor(status: JobStatus): number {
-    switch (status) {
-      case JobStatus.COMPLETED:
-        return 3066993; // Green
-      case JobStatus.FAILED:
-        return 15158332; // Red
-      case JobStatus.PENDING:
-        return 15844367; // Yellow
-      default:
-        return 9807270; // Grey
+    if (!response.ok) {
+      throw new Error(`Discord API responded with status ${response.status}`);
     }
   }
 }
