@@ -33,7 +33,18 @@ export class MonitorService {
     blockData: BlockData,
     jobs: Job[],
   ): Promise<string> {
-    // Implement alert formatting logic
     return `Block ${blockData.number} processed with ${jobs.length} jobs`;
+  }
+
+  async getRecentBlocks(count: number): Promise<BlockData[]> {
+    return this.blockMonitorService.getRecentBlocks(count);
+  }
+
+  async getRecentJobs(count: number): Promise<Job[]> {
+    return this.jobTrackerService.getRecentJobs(count);
+  }
+
+  async getJob(jobId: string): Promise<Job | null> {
+    return this.jobTrackerService.getJob(jobId);
   }
 }
