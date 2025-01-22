@@ -5,6 +5,7 @@ import { Cache } from 'cache-manager';
 import { Inject } from '@nestjs/common';
 import { BlockchainService } from '../../blockchain/services/blockchain.service';
 import { DiscordNotifierService } from './discord-notifier.service';
+import { CACHE_KEYS } from '../constants/cache-keys.constants';
 
 @Injectable()
 export class JobTrackerService implements OnModuleInit {
@@ -49,7 +50,7 @@ export class JobTrackerService implements OnModuleInit {
       ...jobData,
     };
 
-    await this.cacheManager.set(`job:${job.id}`, job);
+    await this.cacheManager.set(`${CACHE_KEYS.JOB_PREFIX}${job.id}`, job);
     this.jobCache.set(job.id, job);
     return job;
   }
@@ -71,7 +72,7 @@ export class JobTrackerService implements OnModuleInit {
       updatedAt: new Date(),
     };
 
-    await this.cacheManager.set(`job:${jobId}`, updatedJob);
+    await this.cacheManager.set(`${CACHE_KEYS.JOB_PREFIX}${jobId}`, updatedJob);
 
     // Notify Discord about job status update
     await this.discordNotifier.notifyJobUpdate(updatedJob);
@@ -80,7 +81,7 @@ export class JobTrackerService implements OnModuleInit {
   }
 
   async getJob(jobId: string): Promise<Job | null> {
-    return this.cacheManager.get<Job>(`job:${jobId}`);
+    return this.cacheManager.get<Job>(`${CACHE_KEYS.JOB_PREFIX}${jobId}`);
   }
 
   async getRecentJobs(limit: number = 10): Promise<Job[]> {
