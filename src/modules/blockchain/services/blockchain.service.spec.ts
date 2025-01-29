@@ -80,95 +80,6 @@ describe('BlockchainService', () => {
     jest.clearAllMocks();
   });
 
-  describe('getWorkableJobs', () => {
-    it('should return empty array when no jobs are available', async () => {
-      mockContract.hasJob.mockResolvedValue(false);
-      const result = await service.getWorkableJobs('network1');
-      expect(result).toEqual([]);
-      expect(mockContract.jobAt).toHaveBeenCalledWith(0);
-    });
-
-    it('should return multiple workable jobs', async () => {
-      const mockJobs = [
-        { job: '0x123...', canWork: true, args: '0x1', exists: true },
-        { job: '0x456...', canWork: false, args: '0x2', exists: true },
-        { job: '0x789...', canWork: true, args: '0x3', exists: true },
-      ];
-      mockContract.numJobs.mockResolvedValue(3);
-      mockContract.jobAt.mockImplementation((index: number) =>
-        Promise.resolve(mockJobs[index].job),
-      );
-      mockContract.hasJob.mockImplementation((job: string) =>
-        Promise.resolve(job !== '0x456...'),
-      );
-
-      const result = await service.getWorkableJobs('network1');
-
-      expect(result).toHaveLength(2);
-      expect(result[0].canWork).toBe(true);
-      expect(result[1].canWork).toBe(true);
-      expect(result).toEqual(
-        mockJobs
-          .filter((job) => job.canWork)
-          .map((job) => ({
-            address: job.job,
-            canWork: job.canWork,
-            exists: true,
-          })),
-      );
-    });
-
-    it('should handle malformed job data', async () => {
-      const malformedJobs = [
-        { job: '0x123...', canWork: true }, // missing args
-        { job: '0x456...', args: '0x2' }, // missing canWork
-        null, // null entry
-        { invalid: 'data' }, // completely wrong format
-      ];
-      mockContract.getNextJobs.mockResolvedValue(malformedJobs);
-
-      const result = await service.getWorkableJobs('network1');
-
-      expect(result).toBeDefined();
-      result.forEach((job) => {
-        expect(job).toHaveProperty('address');
-        expect(job).toHaveProperty('canWork');
-        expect(job).toHaveProperty('exists');
-      });
-    });
-  });
-
-  describe('getJob', () => {
-    it('should return job details for existing job', async () => {
-      const jobAddress = '0x123...';
-      mockContract.jobAt.mockResolvedValue(jobAddress);
-      mockContract.hasJob.mockResolvedValue(true);
-
-      const result = await service.getJob(0);
-
-      expect(result).toEqual({
-        address: jobAddress,
-        canWork: false,
-        exists: true,
-      });
-    });
-
-    it('should handle non-existent job index', async () => {
-      mockContract.jobAt.mockResolvedValue('0x0');
-      mockContract.hasJob.mockResolvedValue(false);
-
-      const result = await service.getJob(999);
-
-      expect(result.exists).toBe(false);
-    });
-
-    it('should handle contract errors', async () => {
-      mockContract.jobAt.mockRejectedValue(new Error('Contract error'));
-
-      await expect(service.getJob(0)).rejects.toThrow('Contract error');
-    });
-  });
-
   describe('getNetworks', () => {
     it('should return empty array when no networks exist', async () => {
       mockContract.numNetworks.mockResolvedValue(ethers.getBigInt(0));
@@ -186,7 +97,6 @@ describe('BlockchainService', () => {
       );
 
       const result = await service.getNetworks();
-      console.log(result);
 
       expect(result).toEqual(mockNetworks);
       expect(result).toHaveLength(mockNetworks.length);
@@ -204,30 +114,6 @@ describe('BlockchainService', () => {
     });
   });
 
-  describe('getJobCount', () => {
-    it('should return zero when no jobs exist', async () => {
-      mockContract.numJobs.mockResolvedValue(ethers.getBigInt(0));
-
-      const result = await service.getJobCount();
-
-      expect(result).toBe(0);
-    });
-
-    it('should handle large numbers of jobs', async () => {
-      const largeNumber = ethers.getBigInt(Number.MAX_SAFE_INTEGER);
-      mockContract.numJobs.mockResolvedValue(largeNumber);
-
-      const result = await service.getJobCount();
-
-      expect(result).toBe(Number(largeNumber));
-    });
-
-    it('should handle contract errors', async () => {
-      mockContract.numJobs.mockRejectedValue(new Error('Contract error'));
-
-      await expect(service.getJobCount()).rejects.toThrow('Contract error');
-    });
-  });
   describe('getSequencerJobs', () => {
     it('should return sequencer jobs', async () => {
       const mockJobs = [
@@ -243,7 +129,7 @@ describe('BlockchainService', () => {
       );
       mockContract.hasJob.mockResolvedValue(true);
       const result = await service.getSequencerJobs();
-      expect(ethers.getUint(result.size)).toEqual(await mockContract.numJobs());
+      expect(result.length).toEqual(mockJobs.length);
     });
   });
 
@@ -298,7 +184,7 @@ describe('BlockchainService', () => {
         },
       ] as unknown as ethers.Log[];
       mockRpcService.getLogs.mockResolvedValue(mockLogs);
-      const result = await service.getRecentEvents();
+      const result = await service.getRecentEvents(mockJobs);
       expect(result).toEqual({
         '0x123...': mockLogs,
         '0x456...': mockLogs,
