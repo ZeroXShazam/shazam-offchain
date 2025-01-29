@@ -12,6 +12,7 @@ export const BlockchainErrors = {
 
   // Contract errors
   CONTRACT_NOT_INITIALIZED: 'Contract not initialized',
+  SEQUENCER_ADDRESS_NOT_CONFIGURED: 'Sequencer address not configured',
   CONTRACT_CALL_FAILED: 'Contract call failed',
   INVALID_CONTRACT_ADDRESS: 'Invalid contract address',
 

@@ -1,7 +1,5 @@
 import { Module } from '@nestjs/common';
-import { MonitorService } from './services/monitor.service';
 import { BlockMonitorService } from './services/block-monitor.service';
-import { JobTrackerService } from './services/job-tracker.service';
 import { MonitorController } from './controllers/monitor.controller';
 import { CacheModule } from '@nestjs/cache-manager';
 import { BlockchainModule } from '../blockchain/blockchain.module';
@@ -27,12 +25,7 @@ import { DiscordNotifierService } from './services/discord-notifier.service';
     AppConfigModule,
   ],
   controllers: [MonitorController],
-  providers: [
-    MonitorService,
-    BlockMonitorService,
-    JobTrackerService,
-    DiscordNotifierService,
-  ],
-  exports: [MonitorService, DiscordNotifierService],
+  providers: [BlockMonitorService, DiscordNotifierService],
+  exports: [DiscordNotifierService],
 })
 export class MonitorModule {}

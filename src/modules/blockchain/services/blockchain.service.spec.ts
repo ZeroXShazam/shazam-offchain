@@ -8,7 +8,6 @@ import { BlockchainErrors } from '../constants/errors.constant';
 
 describe('BlockchainService', () => {
   let service: BlockchainService;
-  let mockProvider: jest.Mocked<ethers.JsonRpcProvider>;
   let mockContract: jest.Mocked<ethers.Contract>;
   let mockRpcService: jest.Mocked<RpcService>;
   let mockConfigService: jest.Mocked<AppConfigService>;
@@ -24,10 +23,6 @@ describe('BlockchainService', () => {
       networkAt: jest.fn().mockResolvedValue('0x456...'),
     } as unknown as jest.Mocked<ethers.Contract>;
 
-    mockProvider = {
-      getNetwork: jest.fn().mockResolvedValue({ name: 'mainnet', chainId: 1 }),
-    } as unknown as jest.Mocked<ethers.JsonRpcProvider>;
-
     mockRpcService = {
       getBlockNumber: jest.fn().mockResolvedValue(12345),
       getNetwork: jest.fn().mockResolvedValue({ name: 'mainnet', chainId: 1 }),
@@ -36,6 +31,8 @@ describe('BlockchainService', () => {
         .mockImplementation((requests) =>
           Promise.all(requests.map((r) => r())),
         ),
+      getLogs: jest.fn().mockResolvedValue([]),
+      initializeContract: jest.fn().mockResolvedValue(mockContract),
     } as unknown as jest.Mocked<RpcService>;
 
     mockConfigService = {
@@ -63,10 +60,6 @@ describe('BlockchainService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BlockchainService,
-        {
-          provide: ethers.JsonRpcProvider,
-          useValue: mockProvider,
-        },
         {
           provide: AppConfigService,
           useValue: mockConfigService,
@@ -235,17 +228,98 @@ describe('BlockchainService', () => {
       await expect(service.getJobCount()).rejects.toThrow('Contract error');
     });
   });
+  describe('getSequencerJobs', () => {
+    it('should return sequencer jobs', async () => {
+      const mockJobs = [
+        '0x123...',
+        '0x456...',
+        '0x789...',
+        '0xabc...',
+        '0xdef...',
+      ];
+      mockContract.numJobs.mockResolvedValue(ethers.getUint(mockJobs.length));
+      mockContract.jobAt.mockImplementation((index: number) =>
+        Promise.resolve(mockJobs[index]),
+      );
+      mockContract.hasJob.mockResolvedValue(true);
+      const result = await service.getSequencerJobs();
+      expect(ethers.getUint(result.size)).toEqual(await mockContract.numJobs());
+    });
+  });
+
+  describe('getRecentEvents', () => {
+    it('should return recent events', async () => {
+      const mockJobs = [
+        '0x123...',
+        '0x456...',
+        '0x789...',
+        '0xabc...',
+        '0xdef...',
+      ];
+      mockContract.numJobs.mockResolvedValue(ethers.getUint(mockJobs.length));
+      mockContract.jobAt.mockImplementation((index: number) =>
+        Promise.resolve(mockJobs[index]),
+      );
+      mockContract.hasJob.mockResolvedValue(true);
+      await service.getSequencerJobs();
+      const mockLogs = [
+        {
+          address: '0x123',
+          blockNumber: 100,
+          blockHash: '0xabc',
+          transactionHash: '0xdef',
+          transactionIndex: 0,
+          logIndex: 0,
+          removed: false,
+          data: '0x',
+          topics: [],
+        },
+        {
+          address: '0x123',
+          blockNumber: 100,
+          blockHash: '0xabc',
+          transactionHash: '0xdef',
+          transactionIndex: 0,
+          logIndex: 0,
+          removed: false,
+          data: '0x',
+          topics: [],
+        },
+        {
+          address: '0x124',
+          blockNumber: 101,
+          blockHash: '0xabc',
+          transactionHash: '0xdef',
+          transactionIndex: 0,
+          logIndex: 0,
+          removed: false,
+          data: '0x',
+          topics: [],
+        },
+      ] as unknown as ethers.Log[];
+      mockRpcService.getLogs.mockResolvedValue(mockLogs);
+      const result = await service.getRecentEvents();
+      expect(result).toEqual({
+        '0x123...': mockLogs,
+        '0x456...': mockLogs,
+        '0x789...': mockLogs,
+        '0xabc...': mockLogs,
+        '0xdef...': mockLogs,
+      });
+    });
+  });
 
   describe('initialization', () => {
-    it('should handle provider connection errors', async () => {
-      mockRpcService.getBlockNumber.mockRejectedValue(
-        new Error('Provider error'),
+    it('should handle missing sequencer address', async () => {
+      jest
+        .spyOn(mockConfigService, 'sequencerAddress', 'get')
+        .mockReturnValue(undefined);
+      await expect(service.onModuleInit()).rejects.toThrow(
+        BlockchainErrors.SEQUENCER_ADDRESS_NOT_CONFIGURED,
       );
-
-      await expect(service.onModuleInit()).rejects.toThrow('Provider error');
     });
 
-    it('should handle missing sequencer address', async () => {
+    it('should handle contract initialization errors', async () => {
       jest
         .spyOn(mockConfigService, 'sequencerAddress', 'get')
         .mockReturnValue(undefined);
@@ -258,9 +332,7 @@ describe('BlockchainService', () => {
     it('should initialize with valid configuration', async () => {
       await expect(service.onModuleInit()).resolves.not.toThrow();
 
-      expect(mockRpcService.getBlockNumber).toHaveBeenCalled();
-      expect(mockRpcService.batchRequest).toHaveBeenCalled();
-      expect(mockContract.numJobs).toHaveBeenCalled();
+      expect(mockRpcService.initializeContract).toHaveBeenCalled();
     });
   });
 });

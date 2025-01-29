@@ -4,7 +4,6 @@ import { JobDto } from '../dto/job.dto';
 import { SEQUENCER_ABI } from '../constants/sequencer.abi';
 import { ISequencer } from '../interfaces/sequencer.interface';
 import { AppConfigService } from '../../../config/app/config.service';
-import { Job, JobStatus } from '../interfaces/job.interface';
 import { BlockchainErrors } from '../constants/errors.constant';
 import { RpcService } from './rpc.service';
 
@@ -16,9 +15,9 @@ export class BlockchainService implements OnModuleInit {
   private maxInitialBlocks: number;
   private maxRegularBlocks: number;
   private batchSize: number;
+  private iJobs: Set<string> = new Set<string>();
 
   constructor(
-    private readonly provider: ethers.JsonRpcProvider,
     private readonly configService: AppConfigService,
     private readonly rpcService: RpcService,
   ) {
@@ -41,27 +40,22 @@ export class BlockchainService implements OnModuleInit {
   private async initializeContract() {
     const sequencerAddress = this.configService.sequencerAddress;
     if (!sequencerAddress) {
-      throw new Error('Sequencer address not configured');
+      throw new Error(BlockchainErrors.SEQUENCER_ADDRESS_NOT_CONFIGURED);
     }
 
-    this.sequencer = new ethers.Contract(
-      sequencerAddress,
-      SEQUENCER_ABI,
-      this.provider,
-    ) as ethers.Contract & ISequencer;
+    try {
+      this.sequencer = await this.rpcService.initializeContract(
+        sequencerAddress,
+        new ethers.Interface(SEQUENCER_ABI),
+      );
+    } catch (error) {
+      this.logger.error('Error initializing sequencer contract:', error);
+      throw new Error(BlockchainErrors.CONTRACT_NOT_INITIALIZED);
+    }
   }
 
   private async bootstrapJobTracking() {
     try {
-      const currentBlock = await this.getCurrentBlockNumber();
-      const startBlock = currentBlock - this.maxInitialBlocks;
-
-      this.logger.log(
-        `Bootstrapping job tracking from block ${startBlock} to ${currentBlock}`,
-      );
-      await this.processBlockRange(startBlock, currentBlock);
-
-      this.lastProcessedBlock = currentBlock;
       this.logger.log('Job tracking bootstrap completed');
     } catch (error) {
       this.logger.error('Failed to bootstrap job tracking:', error);
@@ -238,35 +232,45 @@ export class BlockchainService implements OnModuleInit {
     return block;
   }
 
-  async getSequencerJobs(): Promise<Job[]> {
+  async getSequencerJobs(): Promise<Set<string>> {
     try {
       if (!this.sequencer) {
         throw new Error('Sequencer contract not initialized');
       }
-
-      // Get the total number of jobs
       const jobCount = await this.sequencer.numJobs();
-      const jobs: Job[] = [];
 
-      // Fetch each job
       for (let i = 0; i < jobCount; i++) {
         const jobAddress = await this.sequencer.jobAt(i);
         const jobStatus = await this.sequencer.hasJob(jobAddress);
         this.logger.log(`jobStatus: ${jobStatus}`);
-        jobs.push({
-          id: i.toString(),
-          transactionHash: jobAddress,
-          status: jobStatus ? JobStatus.PENDING : JobStatus.COMPLETED,
-          blockNumber: await this.rpcService.getBlockNumber(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
+        this.iJobs.add(jobAddress);
       }
-
-      return jobs;
+      return this.iJobs;
     } catch (error) {
       this.logger.error('Error fetching sequencer jobs:', error);
       throw error;
     }
+  }
+  async getRecentEvents() {
+    const currentBlock = await this.getCurrentBlockNumber();
+    const logsArrays = await this.rpcService.batchRequest(
+      Array.from(this.iJobs).map((job) => async () => {
+        const filter = {
+          address: job,
+          fromBlock: currentBlock - this.maxRegularBlocks,
+          toBlock: currentBlock,
+        };
+        return this.rpcService.getLogs(filter);
+      }),
+    );
+
+    // Convert array of logs into object with address keys
+    return Array.from(this.iJobs).reduce(
+      (acc, address, index) => {
+        acc[address] = logsArrays[index];
+        return acc;
+      },
+      {} as Record<string, any[]>,
+    );
   }
 }
