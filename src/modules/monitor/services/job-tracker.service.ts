@@ -75,8 +75,9 @@ export class JobTrackerService implements OnModuleInit {
 
     await this.cacheManager.set(`${this.jobPrefix}${jobId}`, updatedJob);
 
+    const currentBlock = await this.blockchainService.getCurrentBlockNumber();
     // Notify Discord about job status update
-    await this.discordNotifier.notifyJobUpdate(updatedJob);
+    await this.discordNotifier.notifyInactiveJob(updatedJob, currentBlock);
 
     return updatedJob;
   }

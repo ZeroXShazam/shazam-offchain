@@ -101,7 +101,6 @@ describe('BlockMonitorService', () => {
 
       expect(mockBlockchainService.getBlock).toHaveBeenCalled();
       expect(mockCacheManager.set).toHaveBeenCalled();
-      expect(mockDiscordNotifier.notifyNewBlock).toHaveBeenCalled();
     });
 
     it('should not process blocks when already monitoring', async () => {

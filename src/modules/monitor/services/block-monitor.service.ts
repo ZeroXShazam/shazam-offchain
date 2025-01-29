@@ -76,9 +76,6 @@ export class BlockMonitorService implements OnModuleInit {
         const cacheKey = `${this.blockPrefix}${blockNumber}`;
         await this.cacheManager.set(cacheKey, [JSON.stringify(blockData)]);
 
-        // Notify Discord about new block
-        await this.discordNotifier.notifyNewBlock(blockData);
-
         this.logger.debug(`Cached block ${blockNumber}`);
       } catch (error) {
         this.logger.error(`Failed to process block ${blockNumber}:`, error);
