@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AppConfigService } from '../../../config/app/config.service';
-import { Job } from '../../blockchain/interfaces/job.interface';
 import { BlockData } from '../interfaces/block-data.interface';
 
 @Injectable()
@@ -39,7 +38,7 @@ export class DiscordNotifierService {
     await this.sendDiscordMessage({ embeds: [embed] });
   }
 
-  async notifyInactiveJob(job: Job, currentBlock: number): Promise<void> {
+  async notifyInactiveJob(jobAddress, currentBlock: number): Promise<void> {
     try {
       const embed = {
         title: `🚨 Inactive Job Alert`,
@@ -47,22 +46,18 @@ export class DiscordNotifierService {
         fields: [
           {
             name: 'Job ID',
-            value: job.id,
+            value: jobAddress,
           },
           {
             name: 'Blocks Without Work',
-            value: `${currentBlock - job.blockNumber} blocks`,
-          },
-          {
-            name: 'Last Worked At',
-            value: `Block ${job.blockNumber}`,
+            value: `${currentBlock} blocks`,
           },
         ],
         timestamp: new Date().toISOString(),
       };
 
       await this.sendDiscordMessage({ embeds: [embed] });
-      this.notifiedJobs.add(job.id);
+      this.notifiedJobs.add(jobAddress);
     } catch (error) {
       this.logger.error('Failed to send inactive job alert:', error);
     }
