@@ -17,15 +17,12 @@ export class RpcService {
     this.retryDelay = this.configService.rpcConfig.retryDelay;
   }
 
-  // Process requests completely sequentially
   async batchRequest<T>(requests: (() => Promise<T>)[]): Promise<T[]> {
     const results: T[] = [];
-
     for (const request of requests) {
       try {
         const result = await this.withRetry(request);
         results.push(result);
-        // Add delay between requests
         await new Promise((resolve) => setTimeout(resolve, 500));
       } catch (error) {
         this.logger.error('Request failed:', error);
@@ -70,5 +67,24 @@ export class RpcService {
       }
     }
     throw new Error(BlockchainErrors.RPC_REQUEST_FAILED);
+  }
+  async getLogs(filter: ethers.Filter) {
+    return this.provider.getLogs(filter);
+  }
+  async initializeContract<T>(
+    address: string,
+    abi: ethers.Interface,
+  ): Promise<ethers.Contract & T> {
+    try {
+      const contract = new ethers.Contract(
+        address,
+        abi,
+        this.provider,
+      ) as ethers.Contract & T;
+      return contract;
+    } catch (error) {
+      this.logger.error('Error initializing contract:', error);
+      throw error;
+    }
   }
 }

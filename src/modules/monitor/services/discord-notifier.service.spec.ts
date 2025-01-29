@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DiscordNotifierService } from './discord-notifier.service';
 import { AppConfigService } from '../../../config/app/config.service';
 import { BlockData } from '../interfaces/block-data.interface';
-import { Job, JobStatus } from '../../blockchain/interfaces/job.interface';
 
 describe('DiscordNotifierService', () => {
   let service: DiscordNotifierService;
@@ -79,18 +78,9 @@ describe('DiscordNotifierService', () => {
   });
 
   describe('notifyInactiveJob', () => {
-    const mockJob: Job = {
-      id: 'job_1',
-      status: JobStatus.COMPLETED,
-      blockNumber: 1000,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      metadata: { some: 'data' },
-    };
-
     it('should send notification when blocks are above threshold', async () => {
       const currentBlock = 1010;
-      await service.notifyInactiveJob(mockJob, currentBlock);
+      await service.notifyInactiveJob('0x1234', currentBlock);
 
       expect(mockFetch).toHaveBeenCalledWith(
         mockConfigService.discordWebhookUrl,

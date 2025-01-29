@@ -3,6 +3,7 @@ import { RpcService } from '../services/rpc.service';
 import { ethers } from 'ethers';
 import { BlockchainErrors } from '../constants/errors.constant';
 import { AppConfigService } from '../../../config/app/config.service';
+import { SEQUENCER_ABI } from '../constants/sequencer.abi';
 
 describe('RpcService', () => {
   let service: RpcService;
@@ -13,6 +14,8 @@ describe('RpcService', () => {
       getBlockNumber: jest.fn(),
       getNetwork: jest.fn(),
       getBlock: jest.fn(),
+      getLogs: jest.fn(),
+      Contract: jest.fn(),
     } as any;
 
     mockConfigService = {
@@ -176,6 +179,79 @@ describe('RpcService', () => {
         BlockchainErrors.RPC_REQUEST_FAILED,
       );
       expect(mockProvider.getBlock).toHaveBeenCalledTimes(3);
+    });
+  });
+  describe('getLogs', () => {
+    const mockLogs = [
+      {
+        provider: mockProvider,
+        address: '0x123',
+        blockNumber: 100,
+        blockHash: '0xabc',
+        transactionHash: '0xdef',
+        transactionIndex: 0,
+        logIndex: 0,
+        removed: false,
+        data: '0x',
+        topics: [],
+      },
+      {
+        provider: mockProvider,
+        address: '0x123',
+        blockNumber: 100,
+        blockHash: '0xabc',
+        transactionHash: '0xdef',
+        transactionIndex: 0,
+        logIndex: 0,
+        removed: false,
+        data: '0x',
+        topics: [],
+      },
+      {
+        provider: mockProvider,
+        address: '0x124',
+        blockNumber: 101,
+        blockHash: '0xabc',
+        transactionHash: '0xdef',
+        transactionIndex: 0,
+        logIndex: 0,
+        removed: false,
+        data: '0x',
+        topics: [],
+      },
+    ] as unknown as ethers.Log[];
+    it('should get logs successfully', async () => {
+      mockProvider.getLogs.mockImplementation(async (filter) => {
+        return mockLogs.filter((log) => log.address === filter.address);
+      });
+
+      const logs = await service.getLogs({
+        address: '0x123',
+        fromBlock: 100,
+        toBlock: 200,
+      });
+
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).toMatchObject({
+        address: '0x123',
+        blockNumber: 100,
+        blockHash: '0xabc',
+        transactionHash: '0xdef',
+        transactionIndex: 0,
+        logIndex: 0,
+        removed: false,
+        data: '0x',
+        topics: [],
+      });
+    });
+  });
+  describe('Initialize Contract', () => {
+    it('should initialize contract successfully', async () => {
+      const contract = await service.initializeContract(
+        '0x123',
+        new ethers.Interface(SEQUENCER_ABI),
+      );
+      expect(contract).toBeDefined();
     });
   });
 });

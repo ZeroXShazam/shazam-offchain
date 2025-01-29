@@ -1,55 +1,19 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
-import { MonitorService } from '../services/monitor.service';
+import { Controller, Get } from '@nestjs/common';
 import { BlockMonitorService } from '../services/block-monitor.service';
-import { JobTrackerService } from '../services/job-tracker.service';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('Monitor')
 @Controller('monitor')
 export class MonitorController {
-  constructor(
-    private readonly monitorService: MonitorService,
-    private readonly blockMonitorService: BlockMonitorService,
-    private readonly jobTrackerService: JobTrackerService,
-  ) {}
+  constructor(private readonly blockMonitorService: BlockMonitorService) {}
 
-  @Get('status')
-  @ApiOperation({ summary: 'Get overall monitoring status' })
+  @Get('getRecentEvents')
+  @ApiOperation({ summary: 'Get recent events' })
   @ApiResponse({
     status: 200,
-    description: 'Returns recent blocks and jobs status',
+    description: 'Returns recent events of sequencer',
   })
-  async getStatus() {
-    return this.monitorService.getMonitoringStatus();
-  }
-
-  @Get('blocks')
-  @ApiOperation({ summary: 'Get recent blocks' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns list of recent blocks',
-  })
-  async getRecentBlocks(@Query('count') count: number = 10) {
-    return this.blockMonitorService.getRecentBlocks(count);
-  }
-
-  @Get('jobs')
-  @ApiOperation({ summary: 'Get recent jobs' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns list of recent jobs',
-  })
-  async getRecentJobs(@Query('limit') limit: number = 10) {
-    return this.jobTrackerService.getRecentJobs(limit);
-  }
-
-  @Get('jobs/:jobId')
-  @ApiOperation({ summary: 'Get job details' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns job details',
-  })
-  async getJob(@Param('jobId') jobId: string) {
-    return this.jobTrackerService.getJob(jobId);
+  async getRecentEvents() {
+    return this.blockMonitorService.getRecentEvents();
   }
 }
