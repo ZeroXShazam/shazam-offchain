@@ -20,6 +20,7 @@ export const envValidationSchema = Joi.object({
   BATCH_SIZE: Joi.number().default(2),
   JOB_PREFIX: Joi.string().default('job:'),
   BLOCK_PREFIX: Joi.string().default('block:'),
+  INACTIVE_THRESHOLD: Joi.number().default(1000),
 });
 
 export const configOptions: ConfigModuleOptions = {
@@ -59,6 +60,7 @@ export const configOptions: ConfigModuleOptions = {
           blockPrefix: 'block:',
           jobPrefix: 'job:',
         },
+        inactiveThreshold: parseInt(process.env.INACTIVE_THRESHOLD, 10) || 1000,
       },
     }),
   ],

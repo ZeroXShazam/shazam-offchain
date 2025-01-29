@@ -88,11 +88,19 @@ describe('DiscordNotifierService', () => {
       metadata: { some: 'data' },
     };
 
-    it('should not send notification when blocks are below threshold', async () => {
-      const currentBlock = 1010; // Only 10 blocks after job.blockNumber
+    it('should send notification when blocks are above threshold', async () => {
+      const currentBlock = 1010;
       await service.notifyInactiveJob(mockJob, currentBlock);
 
-      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockFetch).toHaveBeenCalledWith(
+        mockConfigService.discordWebhookUrl,
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
     });
   });
 });

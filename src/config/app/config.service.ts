@@ -52,12 +52,14 @@ export class AppConfigService {
       blockPrefix: string;
       jobPrefix: string;
     };
+    inactiveThreshold: number;
   } {
     return {
       maxInitialBlocks: this.configService.get('monitor.maxInitialBlocks'),
       maxRegularBlocks: this.configService.get('monitor.maxRegularBlocks'),
       batchSize: this.configService.get('monitor.batchSize'),
       cacheKeys: this.configService.get('monitor.cacheKeys'),
+      inactiveThreshold: this.configService.get('monitor.inactiveThreshold'),
     };
   }
 }

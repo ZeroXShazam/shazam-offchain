@@ -7,7 +7,6 @@ import { BlockData } from '../interfaces/block-data.interface';
 export class DiscordNotifierService {
   private readonly logger = new Logger(DiscordNotifierService.name);
   private readonly webhookUrl: string;
-  private readonly CONSECUTIVE_BLOCKS_THRESHOLD = 1000;
   private notifiedJobs = new Set<string>();
 
   constructor(private readonly configService: AppConfigService) {
@@ -15,7 +14,6 @@ export class DiscordNotifierService {
   }
 
   async notifyNewBlock(block: BlockData): Promise<void> {
-    // Only log block processing, don't send notification
     this.logger.debug(`Processing block ${block.number}`);
 
     const embed = {
@@ -42,43 +40,33 @@ export class DiscordNotifierService {
   }
 
   async notifyInactiveJob(job: Job, currentBlock: number): Promise<void> {
-    const blocksSinceLastWork = currentBlock - job.blockNumber;
+    try {
+      const embed = {
+        title: `🚨 Inactive Job Alert`,
+        color: 15158332, // Red
+        fields: [
+          {
+            name: 'Job ID',
+            value: job.id,
+          },
+          {
+            name: 'Blocks Without Work',
+            value: `${currentBlock - job.blockNumber} blocks`,
+          },
+          {
+            name: 'Last Worked At',
+            value: `Block ${job.blockNumber}`,
+          },
+        ],
+        timestamp: new Date().toISOString(),
+      };
 
-    // Only notify if we haven't already and blocks exceed threshold
-    if (
-      blocksSinceLastWork >= this.CONSECUTIVE_BLOCKS_THRESHOLD &&
-      !this.notifiedJobs.has(job.id)
-    ) {
-      try {
-        const embed = {
-          title: `🚨 Inactive Job Alert`,
-          color: 15158332, // Red
-          fields: [
-            {
-              name: 'Job ID',
-              value: job.id,
-            },
-            {
-              name: 'Blocks Without Work',
-              value: `${blocksSinceLastWork} blocks`,
-            },
-            {
-              name: 'Last Worked At',
-              value: `Block ${job.blockNumber}`,
-            },
-          ],
-          timestamp: new Date().toISOString(),
-        };
-
-        await this.sendDiscordMessage({ embeds: [embed] });
-        this.notifiedJobs.add(job.id);
-      } catch (error) {
-        this.logger.error('Failed to send inactive job alert:', error);
-      }
+      await this.sendDiscordMessage({ embeds: [embed] });
+      this.notifiedJobs.add(job.id);
+    } catch (error) {
+      this.logger.error('Failed to send inactive job alert:', error);
     }
   }
-
-  // Reset notification status when job becomes active
   resetJobNotification(jobId: string): void {
     this.notifiedJobs.delete(jobId);
   }
