@@ -1,17 +1,20 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppConfigService } from './config/app/config.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const configService = app.get(AppConfigService);
+
   const config = new DocumentBuilder()
-    .setTitle('Shazam Offchain')
-    .setDescription('Shazam Offchain API')
-    .setVersion('1.0')
+    .setTitle(configService.swagger.title)
+    .setDescription(configService.swagger.description)
+    .setVersion(configService.swagger.version)
     .build();
+
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api', app, document);
-  await app.listen(process.env.PORT ?? 3000);
+  SwaggerModule.setup(configService.swagger.path, app, document);
+  await app.listen(configService.port);
 }
 bootstrap();
-
